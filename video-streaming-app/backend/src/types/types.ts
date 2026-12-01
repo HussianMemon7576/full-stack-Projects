@@ -10,4 +10,5 @@ export type AsyncFunction = (
 export interface UploadOptionsTOCLOUDINARY {
   resourceType: "image" | "video";
   folder: string;
+  isDeleting? : boolean
 }

@@ -4,8 +4,8 @@ const sessionSchema = new mongoose.Schema(
     {
         refreshTokenHash : {
             type : String,
-            required: true,
-            unique : true
+        
+            default : null
         },
 
         ip : {
@@ -14,7 +14,7 @@ const sessionSchema = new mongoose.Schema(
             
         },
 
-        useragent : {
+        userAgent : {
             type : String,
             required: true,
             
@@ -33,5 +33,15 @@ const sessionSchema = new mongoose.Schema(
     },
     {timestamps : true}
 )
+
+sessionSchema.index(
+    { refreshTokenHash: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            refreshTokenHash: { $type: "string" }
+        }
+    }
+);
 
 export const Session = mongoose.model("Session",sessionSchema)

@@ -1,19 +1,25 @@
-// aik full name milega isse jaise Hussain Memon us Hussain memon ko karo trim hussainmemon
-// trim ke baad usme add karo 1 hussainmemon1 phir db me find akro agar mil jaye to hussainmemon2 kaor aise hi barhate rhi
-import { User } from "../models/user.model.js"
-export const generateUserName = async(fullName:string) => {
+import crypto from "node:crypto";
+import {User} from "../models/user.model.js"
+import { ApiError } from "./ApiError.js";
+export async function generateUsername(fullName: string) {
 
-    const name = fullName.replace(/[^a-zA-Z0-9]/g, "").toLowerCase()
-    let counter = 1 
+    const cleanName = fullName
+        .trim()
+        .replace(/\s+/g, "")
+        .replace(/[^a-zA-Z0-9]/g, "");
 
-    let baseName = `${name}${counter}`
+    for (let i = 0; i < 6; i++) {
 
-    while (await User.find({username : baseName}) ) {
-        counter++
-        baseName = `${name}${counter}`
+        const random = crypto.randomBytes(2).toString("hex");
 
+        const username = `@${cleanName}-${random}`;
+
+       const existingUser = await User.exists({ username });
+
+if (existingUser) continue;
+
+return username;
     }
-    return baseName
 
+    throw new ApiError(401,"Unique username not found");
 }
-
