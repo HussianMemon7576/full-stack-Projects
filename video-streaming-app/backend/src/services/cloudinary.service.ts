@@ -13,7 +13,9 @@ async function uploadFilesToCloudinary(
     filePath: string,
     options: UploadOptionsTOCLOUDINARY
 ) {
-    if (!filePath) return null;
+ if (!filePath) {
+        throw new Error("File path is required");
+    }
 
     try {
         const result = await cloudinary.uploader.upload(filePath, {
@@ -30,4 +32,13 @@ async function uploadFilesToCloudinary(
     }
 }
 
-export default uploadFilesToCloudinary;
+async function deleteFileFromCloudinary(publicId: string) {
+    try {
+        const result = await cloudinary.uploader.destroy(publicId);
+        return result;
+    } catch (error) {
+        throw new Error(`Failed to delete file from Cloudinary: ${error}`);
+    }
+}
+
+export default { uploadFilesToCloudinary, deleteFileFromCloudinary };

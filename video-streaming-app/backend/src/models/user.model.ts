@@ -19,8 +19,7 @@ const userSchema = new mongoose.Schema(
         password : {
             type : String,
             required: true,
-            min: [8 , "username must be 8 chracters long"],
-            max: [20 , "username must be 8 chracters long"]
+            minlength: [8 , "Password must be at least 8 characters long"],
         },
           fullName : {
             type : String,
@@ -36,24 +35,38 @@ const userSchema = new mongoose.Schema(
     public_id: {
         type: String,
         required: true
-    }
     },
-        coverImage : {
-            type : String,
-            
-        }
+    },
+    
+    coverImage: {
+    url: {
+        type: String,
+
+    },
+    public_id: {
+        type: String,
+       
+    },
+    },
+    fullNameChangedAt : {
+        type : Date,
+        default : null
+    }
+    // fix the bug
+
     },
     {timestamps:true}
 
 )
 
-userSchema.pre("save", async function(next){
-    if(!this.isModified) return 
+userSchema.pre("save", async function(){
+   if (!this.isModified("password")) return;
+
     this.password = await bcrypt.hash(this.password,10)
  
 })
 
-userSchema.methods.isPasswordCorrect = async function (password:string) {
+userSchema.methods.isPasswordCorrect = async function (password:string) : Promise<boolean> {
     return await bcrypt.compare(password,this.password)
 }
 export const User = mongoose.model("User",userSchema) 

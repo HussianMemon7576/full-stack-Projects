@@ -1,16 +1,13 @@
 export class ApiError extends Error {
     statusCode: number;
-    data: null;
-    success: boolean;
+    data: null = null;
+    success: boolean= false;
     errors: unknown[];
     stack!: string;
 
     constructor(statusCode: number,message: string = "Something went wrong",errors: unknown[] = [],stack: string = "") {
         super(message);
-
         this.statusCode = statusCode;
-        this.data = null;
-        this.success = false;
         this.errors = errors;
 
         if (stack) {

@@ -16,7 +16,7 @@ const allowedTypes = [
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         if (file.mimetype.startsWith("image/")) {
-            cb(null, "./public/images");
+            cb(null, "./public/temp/images");
         } else if (file.mimetype.startsWith("video/")) {
             cb(null, "./public/videos");
         } else {

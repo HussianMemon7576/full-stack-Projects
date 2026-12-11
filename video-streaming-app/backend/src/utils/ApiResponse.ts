@@ -1,13 +1,13 @@
-export class ApiResponse {
+export class ApiResponse<T> {
     statusCode: number;
     message: string;
-    data: any;
+    data: T | null;
     success: boolean;
 
     constructor(
         statusCode: number,
         message: string,
-        data: any = null
+        data: T | null = null
     ) {
         this.statusCode = statusCode;
         this.message = message;

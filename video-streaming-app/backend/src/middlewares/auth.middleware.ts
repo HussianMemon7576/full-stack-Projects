@@ -21,6 +21,7 @@ export const  verifyJwt = asyncHandler(async function (req:Request,res:Response,
         if (  !decoded ||typeof decoded.id !== "string" || typeof decoded.sessionid !== "string") {
         throw new ApiError(401, "Access Token is Invalid");
     }
+     
       const session = await findSession(decoded.id,decoded.sessionid)
     
       

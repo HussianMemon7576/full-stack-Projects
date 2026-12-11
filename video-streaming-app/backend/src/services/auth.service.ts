@@ -1,9 +1,8 @@
-// => register Service
 
-import { createUser, findUserByEmail, findUserbyId } from "../dao/auth.opretions.js";
+import { createUser, fetchedUserChannelProfile, findUserByEmail, findUserbyId, findUserByIdwithoutPassword,  updateUserPassword } from "../dao/auth.opretions.js";
 import { ApiError } from "../utils/ApiError.js";
 import { generateAvatar } from "../utils/generateAvatar.js";
-import uploadFilestoCloudinary from "./cloudinary.service.js";
+import CloudinaryService from "../services/cloudinary.service.js"
 import {generateUsername} from "../utils/generateUsername.js"
 import { generateAccessToken, generateRefreshToken } from "../utils/generateToken.js";
 import crypto from "node:crypto"
@@ -11,6 +10,12 @@ import { createSession, findSession, findUserbyRefreshToken, updateSession } fro
 import jwt, { type JwtPayload } from "jsonwebtoken"
 import { RefreshandAccessToken } from "../utils/JwtandSession.js";
 import { Config } from "../config/config.js";
+import bcrypt from "bcrypt"
+import { WatchHistory } from "../models/watchHistory.model.js";
+import mongoose from "mongoose";
+
+// => register Service
+
 export async function registerService(
     fullName: string,
     email: string,
@@ -32,7 +37,7 @@ export async function registerService(
 
     const file = `data:image/svg+xml;base64,${Buffer.from(userAvatar).toString("base64")}`;
 
-    const uploadedAvatar = await uploadFilestoCloudinary(file, {
+    const uploadedAvatar = await CloudinaryService.uploadFilesToCloudinary(file, {
         resourceType: "image",
         folder: "youtube/avatars"
     });
@@ -136,12 +141,235 @@ export async function RefreshAcessTokenAndRefreshTokenService(oldRefreshToken:st
     }
 }
 
-export async function profileService(userid:string) {
-    const user = await findUserbyId(userid)
-    if(!user){
-        throw new ApiError(401 , "Not found")
-    }
 
-    return {user}
+export async function changePasswordService(oldPassword:string , newPassword : string , confirmPassword:string , userId : string){
+    const user = await findUserByIdwithoutPassword(userId)
+    if(!user) {
+        throw new ApiError(401, "User not found")
+    }
+    const isOldPasswordCorrect = await user.isPasswordCorrect(oldPassword)
+    if(!isOldPasswordCorrect){
+        throw new ApiError(401, "Old password is incorrect")
+    }
+    if(oldPassword === newPassword){
+        throw new ApiError(400, "New password cannot be the same as the old password")
+    }
+    if(newPassword !== confirmPassword){
+        throw new ApiError(400, "New password and confirm password do not match")
+    }
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    const updatedUser = await updateUserPassword(userId,hashedPassword)
+    if(!updatedUser){
+        throw new ApiError(500, "Failed to update password")
+    }
+    return {
+        user : updatedUser,
+    }
 }
 
+export async function changeAvatarService(userId:string , filePath:string){
+   const user  = await findUserByIdwithoutPassword(userId)
+   if(!user){
+    throw new ApiError(401 , "Unauthorized")
+   }
+   console.log(filePath)
+   const oldFilePath  = user.avatar.public_id
+   const uploadNewAvatar = await CloudinaryService.uploadFilesToCloudinary(filePath , {
+    folder : "youtube/avatars",
+    resourceType : "image",
+    isDeleting : true
+   })
+if(!uploadNewAvatar){
+    throw new ApiError(500 , "Failed to upload new avatar")
+}
+
+
+
+   try {
+    user.avatar.url = uploadNewAvatar.secure_url
+    user.avatar.public_id = uploadNewAvatar.public_id
+    await user.save()
+   
+   } catch (error) {
+    console.log( "Error" ,error)
+    await CloudinaryService.deleteFileFromCloudinary(uploadNewAvatar.public_id)
+    throw new ApiError(500 , "Failed to upload new avatar")
+   }
+
+   const deleteOldAvatarfromClodudinary = await CloudinaryService.deleteFileFromCloudinary(oldFilePath)
+    
+   return {
+    user : user
+   }
+
+}
+export async function uploadCoverImageService(userId:string , filePath:string){
+
+    const user = await findUserByIdwithoutPassword(userId)
+    if(!user){
+        throw new ApiError(401 , "UnAuthorized")
+    }
+    const upload =  await CloudinaryService.uploadFilesToCloudinary(filePath , {
+        folder : "youtube/CoverImages",
+        resourceType : "image",
+        isDeleting : true
+    })
+    if(!upload || !upload.public_id || !upload.secure_url){
+        throw new ApiError(500 , "Internal Server Error")
+    }
+    try {
+        user.coverImage.url = upload.secure_url
+        user.coverImage.public_id = upload.public_id
+        await user.save()
+
+    } catch (error) {
+        console.log("Error" , error)
+        await CloudinaryService.deleteFileFromCloudinary(upload.public_id)
+        throw new ApiError(500 , "Failed to upload cover image")
+        
+    }
+    return {
+        user: user
+    }
+}
+
+export async function UpdateCoverImageService(userId:string , filePath:string){
+    const user = await findUserByIdwithoutPassword(userId)
+    if(!user){
+        throw new ApiError(401 , "UnAuthorized")
+    }
+    const oldCoverImagePath = user.coverImage.public_id
+    const upload = await CloudinaryService.uploadFilesToCloudinary(filePath , {
+        folder : "youtube/CoverImages",
+        resourceType : "image",
+        isDeleting : true
+    })
+
+    if(!upload || !upload.public_id || !upload.secure_url){
+        throw new ApiError(500 , "Internal Server Error")
+    }
+    try {
+        user.coverImage.url = upload.secure_url
+        user.coverImage.public_id = upload.public_id
+        await user.save()
+
+    } catch (error) {
+        console.log("Error" , error)
+        await CloudinaryService.deleteFileFromCloudinary(upload.public_id)
+        throw new ApiError(500 , "Failed to upload cover image")
+    }
+
+    return {
+        user : user
+    }
+}
+
+export async function channelProfileService(username:string,userId:string){
+  const userChannelProfile = await fetchedUserChannelProfile(username,userId)
+  if(!userChannelProfile || userChannelProfile.length === 0){
+    throw new ApiError(404 , "User not found")
+  }
+  return {
+    userChannelProfile : userChannelProfile[0]
+  }
+}
+
+export async function userWatchHistoryService(id:string) {
+    const user = await findUserbyId(id)
+    if(!user){
+        throw new ApiError(404 , "User not found")
+    }
+    const result =await  WatchHistory.aggregate([
+        {
+          $match : {
+            user : new mongoose.Types.ObjectId(id)
+          }  
+        },
+        {
+            $lookup : {
+                from : "videos",
+                localField : "video",
+                foreignField : "_id",
+                as : "watchHistory",
+                pipeline : [
+                    {
+                        $lookup : {
+                            from : "users",
+                            localField : "owner",
+                            foreignField : "_id",
+                            as :  "owner",
+                            pipeline : [
+                                {
+                                    $project : {
+                                        fullName : 1,
+                                        avatar : 1,
+
+                                    
+                                        
+                    
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            $addFields : {
+                owner : {
+                    $first : "$owner"
+                }
+            }
+        }
+    ])
+    return {
+        watchHistory : result[0].watchHistory
+    }
+}
+
+export async function changeFullNameService(id: string, fullName: string) {
+
+    const user = await findUserByIdwithoutPassword(id);
+
+    const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
+
+    if (!user) {
+        throw new ApiError(404, "User not found");
+    }
+  if (user.fullNameChangedAt) {
+
+        const passedTime = Date.now() - user.fullNameChangedAt.getTime();
+
+        const remainingTime = THREE_DAYS - passedTime;
+
+        if (remainingTime > 0) {
+
+            const remainingHours = Math.ceil(remainingTime / (60 * 60 * 1000));
+
+             const remainingMinutes = Math.floor((remainingTime % (60 * 60 * 1000)) / (60 * 1000));
+
+    const remainingSeconds = Math.floor((remainingTime % (60 * 1000)) / 1000);
+            throw new ApiError(400,  `You can change your full name again after ${remainingHours} hours, ${remainingMinutes} minutes and ${remainingSeconds} seconds`);
+
+        }
+    }
+
+    if (user.fullName === fullName) {
+        throw new ApiError(400, "New full name must be different");
+    }
+console.log(user.fullNameChangedAt)
+  
+
+    try {
+        user.fullName = fullName;
+        user.fullNameChangedAt = new Date();
+
+        await user.save();
+
+        return user;
+
+    } catch (error) {
+        throw new ApiError(500, "Failed to update full name");
+    }
+}
