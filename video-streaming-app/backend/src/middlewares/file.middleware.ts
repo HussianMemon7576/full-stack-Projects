@@ -18,7 +18,7 @@ const storage = multer.diskStorage({
         if (file.mimetype.startsWith("image/")) {
             cb(null, "./public/temp/images");
         } else if (file.mimetype.startsWith("video/")) {
-            cb(null, "./public/videos");
+            cb(null, "./public/temp/videos");
         } else {
             cb(new ApiError(400,"Invalid file type"), "");
         }
