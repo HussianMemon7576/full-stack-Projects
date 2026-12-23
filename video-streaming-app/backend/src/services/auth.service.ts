@@ -1,5 +1,4 @@
-
-import { createUser, fetchedUserChannelProfile, findUserByEmail, findUserbyId, findUserByIdwithoutPassword,  updateUserPassword } from "../dao/auth.opretions.js";
+﻿import { createUser, fetchedUserChannelProfile, findUserByEmail, findUserbyId, findUserByIdwithoutPassword,  updateUserPassword } from "../dao/auth.opretions.js";
 import { ApiError } from "../utils/ApiError.js";
 import { generateAvatar } from "../utils/generateAvatar.js";
 import CloudinaryService from "../services/cloudinary.service.js"
@@ -13,6 +12,8 @@ import { Config } from "../config/config.js";
 import bcrypt from "bcrypt"
 import { WatchHistory } from "../models/watchHistory.model.js";
 import mongoose from "mongoose";
+import { clearWatchHistoryByUserId, deleteWatchHistoryByVideoId } from "../dao/watchHistory.opretions.js";
+import { findVideobyId } from "../dao/video.opretion.js";
 
 // => register Service
 
@@ -98,9 +99,16 @@ export async function loginService(email:string,password:string, ip : string | u
 }
 
 export async function logoutService(id:string,sessionid:string,refreshToken:string) {
-    
+    if (!refreshToken) {
+        throw new ApiError(401, "Refresh Token is not available");
+    }
 
-    const decoded  = jwt.verify(refreshToken , Config.REFRESH_Token_Secret) as JwtPayload
+    let decoded: JwtPayload;
+    try {
+        decoded = jwt.verify(refreshToken , Config.REFRESH_Token_Secret) as JwtPayload
+    } catch {
+        throw new ApiError(401, "Refresh Token is invalid or expired");
+    }
     if(!decoded || !decoded.id || typeof decoded.id !== "string"){
         throw new ApiError(401, "Refresh Token is invalid")
     }
@@ -120,7 +128,12 @@ export async function RefreshAcessTokenAndRefreshTokenService(oldRefreshToken:st
         throw new ApiError(401, "Unauthorized")
     }
 
-    const decoded  = jwt.verify(oldRefreshToken,Config.REFRESH_Token_Secret) as JwtPayload
+    let decoded: JwtPayload;
+    try {
+        decoded = jwt.verify(oldRefreshToken,Config.REFRESH_Token_Secret) as JwtPayload
+    } catch {
+        throw new ApiError(401, "Refresh Token is invalid or expired");
+    }
     if(!decoded){
         throw new ApiError(401, "Refresh Token is invalid")
     }
@@ -259,6 +272,10 @@ export async function UpdateCoverImageService(userId:string , filePath:string){
         throw new ApiError(500 , "Failed to upload cover image")
     }
 
+    if (oldCoverImagePath) {
+        await CloudinaryService.deleteFileFromCloudinary(oldCoverImagePath);
+    }
+
     return {
         user : user
     }
@@ -286,11 +303,16 @@ export async function userWatchHistoryService(id:string) {
           }  
         },
         {
+            $sort : {
+                watchedAt : -1
+            }
+        },
+        {
             $lookup : {
                 from : "videos",
                 localField : "video",
                 foreignField : "_id",
-                as : "watchHistory",
+                as : "video",
                 pipeline : [
                     {
                         $lookup : {
@@ -303,34 +325,43 @@ export async function userWatchHistoryService(id:string) {
                                     $project : {
                                         fullName : 1,
                                         avatar : 1,
-
-                                    
-                                        
-                    
                                     }
                                 }
                             ]
+                        }
+                    },
+                    {
+                        $addFields : {
+                            owner : {
+                                $first : "$owner"
+                            }
                         }
                     }
                 ]
             }
         },
         {
+            $unwind : "$video"
+        },
+        {
             $addFields : {
-                owner : {
-                    $first : "$owner"
-                }
+                "video.watchedAt" : "$watchedAt"
+            }
+        },
+        {
+            $replaceRoot : {
+                newRoot : "$video"
             }
         }
     ])
     return {
-        watchHistory : result[0].watchHistory
+        watchHistory : result
     }
 }
 
 export async function changeFullNameService(id: string, fullName: string) {
 
-    const user = await findUserByIdwithoutPassword(id);
+    const user = await findUserbyId(id);
 
     const THREE_DAYS = 3 * 24 * 60 * 60 * 1000;
 
@@ -372,4 +403,37 @@ console.log(user.fullNameChangedAt)
     } catch (error) {
         throw new ApiError(500, "Failed to update full name");
     }
+}
+
+export async function getCurrentUserService(id : string) {
+    const user = await findUserbyId(id)
+    if(!user){
+        throw new ApiError(404 , "User not found")
+    }
+    return { user }
+}
+
+export async function clearWatchHistoryService(id:string) {
+    const user = await findUserbyId(id)
+    if(!user){
+        throw new ApiError(404 , "User not found")
+    }
+    await clearWatchHistoryByUserId(id)
+    return
+}
+
+export async function deleteWatchHistoryItemService(userId:string , videoId:string) {
+    if(!mongoose.Types.ObjectId.isValid(videoId)){
+        throw new ApiError(400 , "Invalid videoId")
+    }
+    const user = await findUserbyId(userId)
+    if(!user){
+        throw new ApiError(404 , "User not found")
+    }
+    const video = await findVideobyId(videoId)
+    if(!video){
+        throw new ApiError(404 , "Video not found")
+    }
+    await deleteWatchHistoryByVideoId(userId , videoId)
+    return
 }

@@ -32,9 +32,11 @@ async function uploadFilesToCloudinary(
     }
 }
 
-async function deleteFileFromCloudinary(publicId: string) {
+async function deleteFileFromCloudinary(publicId: string, resourceType: "image" | "video" = "image") {
     try {
-        const result = await cloudinary.uploader.destroy(publicId);
+        const result = await cloudinary.uploader.destroy(publicId, {
+            resource_type: resourceType
+        });
         return result;
     } catch (error) {
         throw new Error(`Failed to delete file from Cloudinary: ${error}`);

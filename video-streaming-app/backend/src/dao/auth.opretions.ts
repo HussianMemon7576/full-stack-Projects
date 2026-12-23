@@ -1,3 +1,4 @@
+﻿import mongoose from "mongoose";
 import { string } from "zod";
 import { User } from "../models/user.model.js";
 
@@ -64,7 +65,7 @@ export async function fetchedUserChannelProfile(username:string,id:string) {
                 },
                 isSubscribed : {
                     $cond : {
-                        if : {$in : [id , "$subscribers.subscriber"]},
+                        if : {$in : [new mongoose.Types.ObjectId(id) , "$subscribers.subscriber"]},
                         then : true,
                         else : false
                     }
@@ -73,6 +74,7 @@ export async function fetchedUserChannelProfile(username:string,id:string) {
         }, 
          {
             $project : {
+                _id : 1,
                 fullName : 1,
                 username : 1,
                 email : 1,
@@ -88,4 +90,12 @@ export async function fetchedUserChannelProfile(username:string,id:string) {
 
 
     ])
+}
+
+export async function searchUsersDAO(query: string, limit = 10) {
+    const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const regex = new RegExp(escaped, "i")
+    return await User.find({
+        $or: [{ fullName: regex }, { username: regex }]
+    }).select("fullName username avatar").limit(limit).lean()
 }

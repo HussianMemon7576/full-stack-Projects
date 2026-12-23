@@ -24,7 +24,7 @@ const likeSchema = new mongoose.Schema({
 
     type: {
         type: String,
-        enum: ["like", "unlike"],
+        enum: ["like", "dislike"],
         required: true
     }
 

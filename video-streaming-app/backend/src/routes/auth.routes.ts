@@ -1,8 +1,8 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import { changeFullNameSchema, chnagePasswordSchema, loginSchema, registerSchema } from "../validation/auth.validation.js";
 import {upload} from "../middlewares/file.middleware.js"
 import { parseSchema } from "../middlewares/parseSchema.js";
-import { changeAvatar, changeFullName, changePassword, channelProfile, loginUser, logoutUser, refreshAccessToken, register, UpdateCoverImage, uploadCoverImage, userWatchHistory, } from "../controllers/auth.controller.js";
+import { changeAvatar, changeFullName, changePassword, channelProfile, clearWatchHistory, deleteWatchHistoryItem, getCurrentUser, loginUser, logoutUser, refreshAccessToken, register, UpdateCoverImage, uploadCoverImage, userWatchHistory, } from "../controllers/auth.controller.js";
 import { verifyJwt } from "../middlewares/auth.middleware.js";
 
 const router = Router()
@@ -33,7 +33,10 @@ router.route("/upload-coverImage").post(verifyJwt,upload.single("coverImage"),up
 // => change CoverImage route - protected
 router.route("/change-coverImage").patch(verifyJwt, upload.single("coverImage"), UpdateCoverImage)
 // => Profile route - protected
-router.route("/c/:username").get(verifyJwt,channelProfile)
 router.route("/c/watchHistory").get(verifyJwt,userWatchHistory)
-export default router
+router.route("/c/watchHistory").delete(verifyJwt,clearWatchHistory)
+router.route("/c/watchHistory/:videoId").delete(verifyJwt,deleteWatchHistoryItem)
 
+router.route("/c/:username").get(verifyJwt,channelProfile)
+router.route("/me").get(verifyJwt,getCurrentUser)
+export default router

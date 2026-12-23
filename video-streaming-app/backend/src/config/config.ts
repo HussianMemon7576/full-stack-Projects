@@ -51,9 +51,9 @@ if(!process.env.GOOGLE_USER){
 export const Config = {
     MONGO_URI : process.env.MONGO_URI,
     ACCESS_Token_Secret : process.env.ACCESS_Token_Secret,
-    ACCESS_TOKEN_expiry : process.env.ACCESS_Token_expiry as StringValue ,
+    ACCESS_TOKEN_expiry : process.env.ACCESS_TOKEN_expiry as StringValue ,
     REFRESH_Token_Secret : process.env.REFRESH_Token_Secret ,
-    REFRESH_TOKEN_expiry : process.env.REFRESH_Token_expiry as StringValue,
+    REFRESH_TOKEN_expiry : process.env.REFRESH_TOKEN_expiry as StringValue,
     CLOUDINARY_NAME: process.env.CLOUDINARY_NAME,
     CLOUDINARY_API_KEY : process.env.CLOUDINARY_API_KEY,
     CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,

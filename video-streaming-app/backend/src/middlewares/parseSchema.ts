@@ -3,9 +3,9 @@ import { ZodType } from "zod";
 import type  { Request, Response, NextFunction } from "express";
 import { ApiError } from "../utils/ApiError.js";
 
-export const parseSchema = (schema: ZodType) => {
+export const parseSchema = (schema: ZodType , source : "body" | "params" = "body") => {
   return (req: Request, res: Response, next: NextFunction) => {
-    const result = schema.safeParse(req.body);
+    const result = schema.safeParse(req[source]);
 
     if (!result.success) {
       const errors = result.error.issues.map((issue) => ({
@@ -16,7 +16,7 @@ export const parseSchema = (schema: ZodType) => {
     return next(new ApiError(400, "Validation failed", errors));
     }
 
-    req.body = result.data;
+    req[source] = result.data;
 
     next();
   };

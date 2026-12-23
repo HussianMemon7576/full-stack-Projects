@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import z, { email } from "zod"
 
 
@@ -77,6 +78,13 @@ export const uploadVideoSchema = z.object({
     .min(3, "Description must be at least 3 characters")
     .max(500, "Description cannot exceed 500 characters"),
 
+})
+
+export const videoParamsSchema = z.object({
+    videoId: z.string().refine(
+        (id) => mongoose.Types.ObjectId.isValid(id),
+        "Invalid video ID"
+    )
 })
 
 

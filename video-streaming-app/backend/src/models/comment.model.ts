@@ -12,7 +12,9 @@ const commentSchema = new mongoose.Schema({
     content: {
         type: String,
         required: true,
-        trim: true
+        trim: true,
+        minlength: [1, "Comment cannot be empty"],
+        maxlength: [1000, "Comment cannot exceed 1000 characters"]
     },
 
     targetId: {
@@ -23,7 +25,7 @@ const commentSchema = new mongoose.Schema({
 
     targetType: {
         type: String,
-        enum: ["Video", "Post"],
+        enum: ["Video", "Tweet"],
         required: true
     }
 

@@ -1,6 +1,6 @@
-import type { Request, Response } from "express";
+﻿import type { Request, Response } from "express";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { changeAvatarService, changeFullNameService, changePasswordService, channelProfileService, loginService, logoutService,  RefreshAcessTokenAndRefreshTokenService, registerService, uploadCoverImageService, userWatchHistoryService } from "../services/auth.service.js";
+import { changeAvatarService, changeFullNameService, changePasswordService, channelProfileService, clearWatchHistoryService, deleteWatchHistoryItemService, getCurrentUserService, loginService, logoutService,  RefreshAcessTokenAndRefreshTokenService, registerService, UpdateCoverImageService, uploadCoverImageService, userWatchHistoryService } from "../services/auth.service.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { setRefreshTokenCookie } from "../utils/generateToken.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -108,7 +108,7 @@ const UpdateCoverImage = asyncHandler(async function changeUserCoverImage(req:Re
     if(!updateCoverImageFile || !updateCoverImageFile.path){
         throw new ApiError(400,"File not found")
     }
-    const result = await uploadCoverImageService(id,updateCoverImageFile.path)
+    const result = await UpdateCoverImageService(id,updateCoverImageFile.path)
     const {user} = result
     return res.status(200).json(new ApiResponse(200, "Cover Image updated successfully", {user:{fullName:user.fullName,username:user.username,email:user.email,avatar:user.avatar , coverImage:user.coverImage}}))
     
@@ -134,7 +134,7 @@ const userWatchHistory = asyncHandler(async function getUserWatchHistoryHistory(
     const {id} = req.user
 
     const result = await userWatchHistoryService(id)
-    return res.status(200).json(new ApiResponse(200, "User Watch History fetched successfully", {watchHistory:result}))
+    return res.status(200).json(new ApiResponse(200, "User Watch History fetched successfully", {watchHistory:result.watchHistory}))
 })
 
 // fullName => patch
@@ -143,6 +143,28 @@ const changeFullName = asyncHandler(async function changeUserFullName(req:Reques
     const {id} = req.user
     const {fullName} = req.body
     const result = await changeFullNameService(id,fullName)
-    return res.status(200).json(new ApiResponse(200, "FullName updated successfully", {user:result}))
+    return res.status(200).json(new ApiResponse(200, "FullName updated successfully", {user:{fullName:result.fullName,username:result.username,email:result.email,avatar:result.avatar,coverImage:result.coverImage}}))
 })
-export {register,loginUser,logoutUser,refreshAccessToken,changePassword,changeAvatar,uploadCoverImage,UpdateCoverImage,channelProfile, userWatchHistory,changeFullName} 
+
+const getCurrentUser = asyncHandler(async function getCurrentUser(req:Request,res:Response) {
+    const {id} = req.user
+    const result = await getCurrentUserService(id)
+    return res.status(200).json(new ApiResponse(200, "Current user fetched successfully", {user : result.user}))
+})
+
+const clearWatchHistory = asyncHandler(async function clearWatchHistory(req:Request,res:Response) {
+    const {id} = req.user
+    const result = await clearWatchHistoryService(id)
+    return res.status(200).json(new ApiResponse(200 , "Watch history cleared successfully"))
+})
+
+const deleteWatchHistoryItem = asyncHandler(async function deleteWatchHistoryItem(req:Request,res:Response) {
+    const {id} = req.user
+    const {videoId} = req.params
+    if(typeof videoId !== "string"){
+        throw new ApiError(400 , "videoId must be string")
+    }
+    const result = await deleteWatchHistoryItemService(id , videoId)
+    return res.status(200).json(new ApiResponse(200 , "Watch history item deleted successfully"))
+})
+export {register,loginUser,logoutUser,refreshAccessToken,changePassword,changeAvatar,uploadCoverImage,UpdateCoverImage,channelProfile, userWatchHistory,changeFullName , getCurrentUser , clearWatchHistory , deleteWatchHistoryItem} 

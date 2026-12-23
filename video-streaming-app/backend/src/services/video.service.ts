@@ -1,6 +1,8 @@
+﻿import mongoose from "mongoose";
 import { findUserByIdwithoutPassword } from "../dao/auth.opretions.js";
-import { createVideoinDb, findVideoAndUpdate, findVideobyId } from "../dao/video.opretion.js";
+import { createVideoinDb, findVideoAndUpdate, findVideobyId, getAllHomeVideosDAO, getRelatedVideosDAO, searchVideosDAO } from "../dao/video.opretion.js";
 import { createWatchHistory, deleteAllhistoryByVideoId } from "../dao/watchHistory.opretions.js";
+import { searchUsersDAO } from "../dao/auth.opretions.js";
 import { Video } from "../models/video.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import cloudinaryService from "./cloudinary.service.js";
@@ -68,9 +70,9 @@ const deletedVideo = await Video.findByIdAndDelete(videoId)
     }
     
     try {
-        Promise.all([
-        cloudinaryService.deleteFileFromCloudinary(videoThumbnail),
-        cloudinaryService.deleteFileFromCloudinary(videoFile)
+        await Promise.all([
+        cloudinaryService.deleteFileFromCloudinary(videoThumbnail, "image"),
+        cloudinaryService.deleteFileFromCloudinary(videoFile, "video")
         ])
         
     } catch (error) {
@@ -100,4 +102,81 @@ if (!userWatchHistory) {
     throw new ApiError(500, "Failed to create watch history");
 }
     return {updateVideo,userWatchHistory}    
+}
+
+export async function getAllVideosService(id:string,  channelId : string , cursor?:string ) {
+    const limit = 10
+    const user  = await findUserByIdwithoutPassword(id)
+
+    if(!user){
+        throw new ApiError(404 , "User not found")
+    }
+    const channelUser  = await findUserByIdwithoutPassword(channelId)
+
+    if(!channelUser){
+        throw new ApiError(404 , "Channel user not found")
+    }
+  
+    const filter: any = {
+    owner: channelUser._id,
+    isPublished: true
+};
+if (cursor) {
+    filter._id = {
+        $lt: new mongoose.Types.ObjectId(cursor as string)
+    };
+}
+
+    const Videos = await Video.find(filter).sort({_id : -1}).limit(limit + 1)
+    const hasMoreVideos = Videos.length > limit
+    const tenVideos  =  Videos.slice(0, limit)
+    const nextCursor = hasMoreVideos ? tenVideos[tenVideos.length - 1]._id: null
+    console.log(nextCursor)
+    return {videos : tenVideos , nextCursor , hasMoreVideos}
+
+}
+
+
+export async function getAllHomeVideoService(cursor? : string) {
+    
+    const videos = await getAllHomeVideosDAO(cursor);
+
+
+    const hasMore = videos.length > 10;
+
+    
+    const result = videos.slice(0, 10);
+
+   
+    const nextCursor = hasMore
+        ? result[result.length - 1]._id.toString()
+        : null;
+
+    return {
+        videos: result,
+        hasMore,
+        nextCursor
+    };
+}
+
+export async function getRelatedVideosService(videoId: string, cursor?: string) {
+    const video = await findVideobyId(videoId)
+    if (!video) {
+        throw new ApiError(404, "Video not found")
+    }
+    const videos = await getRelatedVideosDAO(videoId, String(video.owner), video.title, cursor)
+    const hasMore = videos.length > 10
+    const result = videos.slice(0, 10)
+    const nextCursor = hasMore ? result[result.length - 1]._id.toString() : null
+    return { videos: result, hasMore, nextCursor }
+}
+
+export async function searchVideosService(query: string) {
+    const q = query.trim()
+    if (!q) return { videos: [], channels: [] }
+    const [videos, channels] = await Promise.all([
+        searchVideosDAO(q, 20),
+        searchUsersDAO(q, 10)
+    ])
+    return { videos, channels }
 }
